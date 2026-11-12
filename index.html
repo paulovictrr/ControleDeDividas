@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Controle de dívidas</title>
+<style>
+:root{
+  --bg:#f4f6fa;--card:#fff;--text:#1b2230;--muted:#6b7586;--line:#e3e8f0;
+  --blue:#2f6df6;--green:#1fa463;--red:#d8443a;--field:#eef1f6;
+  color-scheme:light;box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1420;--card:#1a2130;--text:#eaeef6;--muted:#93a0b5;--line:#2a3347;
+    --blue:#5b8cff;--green:#3ddc84;--red:#ff6b61;--field:#232c3f;color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1420;--card:#1a2130;--text:#eaeef6;--muted:#93a0b5;--line:#2a3347;
+  --blue:#5b8cff;--green:#3ddc84;--red:#ff6b61;--field:#232c3f;color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:620px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:4px 0 2px}
+h2{font-size:15px;color:var(--muted);margin:22px 0 8px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.sync{font-size:12px;color:var(--muted);margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.hero{display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:center}
+.stats{flex:1;min-width:170px;display:grid;gap:8px}
+.stat{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:6px}
+.stat:last-child{border:0;padding:0}
+.stat small{color:var(--muted)}
+.stat b{font-size:18px}
+.mini{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.mini .card small{color:var(--muted);display:block;font-size:12px}
+.mini .card b{font-size:18px}
+.g{color:var(--green)}.r{color:var(--red)}.b{color:var(--blue)}
+.row{margin-bottom:12px}
+.row:last-child{margin:0}
+.row .top{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-bottom:4px}
+.row .top span{color:var(--muted)}
+.bar{height:10px;border-radius:99px;background:var(--field);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--green);border-radius:99px}
+form{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+form .full{grid-column:1/-1}
+input{font:inherit;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--text);width:100%}
+button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:12px;background:var(--blue);color:#fff;cursor:pointer}
+button.s{background:var(--field);color:var(--text);padding:9px 12px;font-size:14px}
+button.d{background:transparent;color:var(--red);padding:9px 12px;font-size:14px}
+.item{margin-bottom:10px}
+.item .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.item strong{font-size:17px}
+.muted{color:var(--muted);font-size:13px;margin:4px 0 8px}
+.acts{display:flex;gap:8px;margin-top:10px}
+.acts .s:first-child{flex:1;background:var(--blue);color:#fff}
+.empty{text-align:center;color:var(--muted);padding:24px 0}
+.err{color:var(--red);font-size:14px;grid-column:1/-1;min-height:1em}
+</style>
+</head>
+<body>
+<main>
+  <h1>💳 Controle de dívidas</h1>
+  <div class="sync" id="sync">Carregando…</div>
+
+  <h2>Painel</h2>
+  <section id="dash"></section>
+
+  <h2 id="tituloForm">Nova dívida</h2>
+  <form id="f" autocomplete="off" class="card">
+    <input class="full" id="nome" placeholder="Nome (ex: Cartão)" required>
+    <input id="valor" inputmode="decimal" placeholder="Valor da parcela" required>
+    <input id="total" inputmode="numeric" placeholder="Nº de parcelas" required>
+    <input id="pagas" inputmode="numeric" placeholder="Parcelas já pagas (0)">
+    <input id="venc" inputmode="numeric" placeholder="Vence no dia (opcional)">
+    <div class="err" id="err"></div>
+    <button class="full" type="submit" id="salvar">+ Adicionar dívida</button>
+    <button class="full s" type="button" id="cancelar" hidden onclick="cancelarEdicao()">Cancelar edição</button>
+  </form>
+
+  <h2>Dívidas</h2>
+  <section id="lista"></section>
+
+  <h2 id="tituloArq" hidden onclick="alternarArq()" style="cursor:pointer">Arquivadas</h2>
+  <section id="arq"></section>
+
+  <div id="backup" hidden>
+    <h2>Backup</h2>
+    <div class="card">
+      <div class="muted">Seus dados ficam só neste aparelho. Baixe um backup de vez em quando e use "Restaurar" para recuperar em outro aparelho ou se o navegador for limpo.</div>
+      <div class="acts" style="flex-wrap:wrap">
+        <button class="s" onclick="baixarJson()">⬇️ Baixar backup</button>
+        <button class="s" onclick="baixarCsv()">📄 Planilha (CSV)</button>
+        <button class="s" onclick="document.getElementById('arquivo').click()">⬆️ Restaurar</button>
+      </div>
+      <input type="file" id="arquivo" accept=".json,application/json" hidden onchange="restaurar(this)">
+    </div>
+  </div>
+</main>
+
+<script>
+const LKEY = "dividas:v1";
+let store = null, dividas = [], arquivadas = [], confirmando = "", editando = "", mostrarArq = false, dl = null;
+const $ = id => document.getElementById(id);
+const brl = v => v.toLocaleString("pt-BR", {style:"currency", currency:"BRL"});
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function parseValor(t){
+  t = t.trim().replace(/R\$|\s/g, "");
+  if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+  return parseFloat(t);
+}
+
+/* ---------- armazenamento ---------- */
+function readLocal(){ try { return JSON.parse(localStorage.getItem(LKEY)) || []; } catch(e){ return []; } }
+
+function localStore(){
+  let list = readLocal().map((d, i) => ({...d, id: d.id || "l" + i, criado: d.criado || i}));
+  let cb = () => {};
+  const persist = () => { try { localStorage.setItem(LKEY, JSON.stringify(list)); } catch(e){} cb(list.slice()); };
+  return {
+    nuvem: false,
+    subscribe(f){ cb = f; cb(list.slice()); },
+    add(o){ list.push({...o, id: "l" + Date.now(), criado: Date.now()}); persist(); },
+    upd(id, p){ const d = list.find(x => x.id === id); if (d) Object.assign(d, p); persist(); },
+    del(id){ list = list.filter(x => x.id !== id); persist(); },
+    replace(l){
+      const t = Date.now();
+      list = l.map((d, i) => ({
+        nome: String(d.nome).slice(0, 80), valor: Number(d.valor),
+        total: parseInt(d.total, 10), pagas: parseInt(d.pagas, 10),
+        venc: parseInt(d.venc, 10) || 0, arquivada: !!d.arquivada,
+        id: "l" + t + i, criado: i
+      }));
+      persist();
+    }
+  };
+}
+
+function init(){
+  store = localStore();
+  $("sync").textContent = "📱 Seus dados ficam salvos só neste aparelho. Faça backup de vez em quando.";
+  $("backup").hidden = false;
+  store.subscribe(list => {
+    const ord = list.sort((a, b) => (a.criado || 0) - (b.criado || 0));
+    dividas = ord.filter(d => !d.arquivada);
+    arquivadas = ord.filter(d => d.arquivada);
+    render();
+  });
+}
+
+/* ---------- ações ---------- */
+function mudar(id, delta){
+  const d = dividas.find(x => x.id === id); if (!d) return;
+  confirmando = "";
+  store.upd(id, {pagas: Math.max(0, Math.min(d.total, d.pagas + delta))});
+}
+function excluir(id){
+  if (confirmando === id){ confirmando = ""; store.del(id); }
+  else { confirmando = id; render(); }
+}
+const pad = n => String(n).padStart(2, "0");
+function hoje(){ const t = new Date(); return [pad(t.getDate()), pad(t.getMonth() + 1), t.getFullYear()].join("-"); }
+function baixar(nome, texto, tipo){
+  const url = URL.createObjectURL(new Blob([texto], {type: tipo}));
+  const a = document.createElement("a");
+  a.href = url; a.download = nome;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function baixarJson(){
+  baixar(`dividas-${hoje()}.json`, JSON.stringify(dividas.concat(arquivadas), null, 2), "application/json");
+}
+function baixarCsv(){
+  const num = v => v.toFixed(2).replace(".", ",");
+  const cel = s => '"' + String(s).replace(/"/g, '""') + '"';
+  const linhas = [["Nome", "Valor da parcela", "Parcelas totais", "Parcelas pagas", "Parcelas restantes", "Total", "Pago", "Falta", "Dia do vencimento", "Situação"]];
+  dividas.concat(arquivadas).forEach(d => linhas.push([
+    cel(d.nome), num(d.valor), d.total, d.pagas, d.total - d.pagas,
+    num(d.valor * d.total), num(d.valor * d.pagas), num(d.valor * (d.total - d.pagas)),
+    d.venc || "", d.arquivada ? "Arquivada" : "Em andamento"
+  ]));
+  baixar(`dividas-${hoje()}.csv`, "\uFEFF" + linhas.map(l => l.join(";")).join("\r\n"), "text/csv;charset=utf-8");
+}
+function restaurar(inp){
+  const f = inp.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const lista = JSON.parse(r.result);
+      const ok = Array.isArray(lista) ? lista.filter(d => d && typeof d.nome === "string" && d.valor > 0 && d.total > 0 && d.pagas >= 0 && d.pagas <= d.total) : [];
+      if (!ok.length) throw new Error("vazio");
+      const tem = dividas.length + arquivadas.length;
+      if (tem && !confirm(`Isso vai substituir as ${tem} dívida(s) atuais por ${ok.length} do backup. Continuar?`)) return;
+      store.replace(ok);
+    } catch(e){
+      alert("Não consegui ler esse arquivo. Use um backup baixado pelo botão \"Baixar backup\".");
+    }
+  };
+  r.readAsText(f);
+  inp.value = "";
+}
+function alternarArq(){ mostrarArq = !mostrarArq; render(); }
+function arquivar(id){ confirmando = ""; store.upd(id, {arquivada: true}); }
+function desarquivar(id){ confirmando = ""; store.upd(id, {arquivada: false}); }
+const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+function fimDate(d){
+  const rest = Math.max(d.total - d.pagas, 1);
+  const h = new Date(); h.setHours(0, 0, 0, 0);
+  const ini = d.venc ? new Date(h.getFullYear(), h.getMonth(), h.getDate() + diasAte(d.venc)) : h;
+  return new Date(ini.getFullYear(), ini.getMonth() + rest - 1, 1);
+}
+function fmtFim(d){
+  const f = fimDate(d);
+  if (d.venc){
+    const ult = new Date(f.getFullYear(), f.getMonth() + 1, 0).getDate();
+    return `${String(Math.min(d.venc, ult)).padStart(2, "0")}/${String(f.getMonth() + 1).padStart(2, "0")}/${f.getFullYear()}`;
+  }
+  return `${MESES[f.getMonth()]}/${f.getFullYear()}`;
+}
+function editar(id){
+  const d = dividas.find(x => x.id === id); if (!d) return;
+  editando = id;
+  $("nome").value = d.nome; $("valor").value = String(d.valor).replace(".", ",");
+  $("total").value = d.total; $("pagas").value = d.pagas; $("venc").value = d.venc || "";
+  $("tituloForm").textContent = "Editar dívida"; $("salvar").textContent = "Salvar alterações";
+  $("cancelar").hidden = false; $("err").textContent = "";
+  $("f").scrollIntoView({behavior:"smooth", block:"center"});
+}
+function cancelarEdicao(){
+  editando = ""; $("f").reset();
+  $("tituloForm").textContent = "Nova dívida"; $("salvar").textContent = "+ Adicionar dívida";
+  $("cancelar").hidden = true;
+}
+function diasAte(dia){
+  const h = new Date(); h.setHours(0, 0, 0, 0);
+  const ult = (a, m) => new Date(a, m + 1, 0).getDate();
+  let alvo = new Date(h.getFullYear(), h.getMonth(), Math.min(dia, ult(h.getFullYear(), h.getMonth())));
+  if (alvo < h){
+    const m = h.getMonth() + 1;
+    alvo = new Date(h.getFullYear(), m, Math.min(dia, ult(h.getFullYear(), m)));
+  }
+  return Math.round((alvo - h) / 864e5);
+}
+function badgeVenc(d, ok){
+  if (!d.venc || ok) return "";
+  const n = diasAte(d.venc);
+  const txt = n === 0 ? "vence hoje" : n === 1 ? "vence amanhã" : n <= 5 ? `vence em ${n} dias` : `vence dia ${d.venc}`;
+  return ` · <span class="${n <= 3 ? "r" : ""}">${txt}</span>`;
+}
+$("f").addEventListener("submit", e => {
+  e.preventDefault();
+  const nome = $("nome").value.trim();
+  const valor = parseValor($("valor").value);
+  const total = parseInt($("total").value, 10);
+  const pagas = parseInt($("pagas").value || "0", 10);
+  const venc = parseInt($("venc").value || "0", 10);
+  if (!nome || !(valor > 0) || !(total > 0) || isNaN(pagas) || pagas < 0 || pagas > total || isNaN(venc) || venc < 0 || venc > 31){
+    $("err").textContent = "Confira os campos: valor e parcelas maiores que 0, pagas entre 0 e o total, vencimento entre 1 e 31.";
+    return;
+  }
+  $("err").textContent = "";
+  const dados = {nome, valor, total, pagas, venc};
+  if (editando){ store.upd(editando, dados); cancelarEdicao(); }
+  else { store.add(dados); e.target.reset(); }
+});
+
+/* ---------- render ---------- */
+function render(){
+  let total = 0, pago = 0, parc = 0, mensal = 0;
+  dividas.forEach(d => {
+    total += d.valor * d.total;
+    pago += d.valor * d.pagas;
+    parc += d.total - d.pagas;
+    if (d.pagas < d.total) mensal += d.valor;
+  });
+  const falta = total - pago;
+  const pct = total ? pago / total : 0;
+  const C = 2 * Math.PI * 52;
+  const ultima = dividas.filter(d => d.pagas < d.total).sort((a, b) => fimDate(b) - fimDate(a))[0];
+  const livre = ultima ? fmtFim(ultima) : "";
+  $("tituloArq").hidden = !arquivadas.length;
+  $("tituloArq").textContent = (mostrarArq ? "▾ " : "▸ ") + "Arquivadas (" + arquivadas.length + ")";
+  $("arq").innerHTML = arquivadas.length && mostrarArq ? `<div class="card"><div class="muted">Total já quitado: <b class="g">${brl(arquivadas.reduce((s, d) => s + d.valor * d.total, 0))}</b></div>${arquivadas.map(d => `<div class="row"><div class="top"><strong>${esc(d.nome)} ✅</strong><span>${brl(d.valor * d.total)}</span></div><div class="acts"><button class="s" onclick="desarquivar('${d.id}')">Desarquivar</button><button class="d" onclick="excluir('${d.id}')">${confirmando === d.id ? "Confirmar?" : "Excluir"}</button></div></div>`).join("")}</div>` : "";
+  const prox = dividas.filter(d => d.venc && d.pagas < d.total && diasAte(d.venc) <= 5)
+    .sort((a, b) => diasAte(a.venc) - diasAte(b.venc));
+  const proxHtml = prox.length ? `<div class="card" style="margin-top:10px"><small class="muted">⏰ Vencem em breve</small>${prox.map(d => `<div class="row"><div class="top"><strong>${esc(d.nome)}</strong><span class="r">${diasAte(d.venc) === 0 ? "hoje" : "dia " + d.venc} · ${brl(d.valor)}</span></div></div>`).join("")}</div>` : "";
+
+  $("dash").innerHTML = `
+    <div class="card hero">
+      <svg viewBox="0 0 120 120" width="136" height="136" role="img" aria-label="${Math.round(pct*100)}% quitado">
+        <circle cx="60" cy="60" r="52" fill="none" stroke="var(--field)" stroke-width="14"/>
+        <circle cx="60" cy="60" r="52" fill="none" stroke="var(--green)" stroke-width="14" stroke-linecap="round"
+          stroke-dasharray="${C * pct} ${C}" transform="rotate(-90 60 60)"/>
+        <text x="60" y="62" text-anchor="middle" font-size="22" font-weight="700" fill="var(--text)">${Math.round(pct*100)}%</text>
+        <text x="60" y="80" text-anchor="middle" font-size="10" fill="var(--muted)">quitado</text>
+      </svg>
+      <div class="stats">
+        <div class="stat"><small>Total das dívidas</small><b>${brl(total)}</b></div>
+        <div class="stat"><small>Já paguei</small><b class="g">${brl(pago)}</b></div>
+        <div class="stat"><small>Falta pagar</small><b class="r">${brl(falta)}</b></div>
+      </div>
+    </div>
+    <div class="mini">
+      <div class="card"><small>Parcelas restantes</small><b class="b">${parc}</b></div>
+      <div class="card"><small>Parcelas do mês</small><b>${brl(mensal)}</b></div>
+      ${livre ? `<div class="card" style="grid-column:1/-1"><small>Livre das dívidas em (estimativa)</small><b class="g">${livre}</b></div>` : ""}
+    </div>
+    ${proxHtml}
+    ${dividas.length ? `<div class="card" style="margin-top:10px">${
+      dividas.slice().sort((a, b) => b.valor * (b.total - b.pagas) - a.valor * (a.total - a.pagas)).map(d => `
+      <div class="row">
+        <div class="top"><strong>${esc(d.nome)}</strong><span>falta ${brl(d.valor * (d.total - d.pagas))}</span></div>
+        <div class="bar"><i style="width:${d.pagas / d.total * 100}%"></i></div>
+      </div>`).join("")}</div>` : ""}`;
+
+  if (!dividas.length){
+    $("lista").innerHTML = '<div class="empty">Nenhuma dívida em andamento.</div>';
+    return;
+  }
+  $("lista").innerHTML = dividas.map(d => {
+    const rest = d.total - d.pagas, ok = rest === 0;
+    return `<div class="card item">
+      <div class="top"><strong>${esc(d.nome)}${ok ? " ✅" : ""}</strong><span class="muted">${d.pagas}/${d.total}</span></div>
+      <div class="muted">Faltam ${rest} de ${brl(d.valor)}${badgeVenc(d, ok)}<br>
+        Pago ${brl(d.valor * d.pagas)} · Falta ${brl(d.valor * rest)} · Total ${brl(d.valor * d.total)}${ok ? "" : `<br>📅 Termina em ${fmtFim(d)} (estimativa)`}</div>
+      <div class="bar"><i style="width:${d.pagas / d.total * 100}%"></i></div>
+      <div class="acts">
+        ${ok ? `<button class="s" onclick="arquivar('${d.id}')">📦 Arquivar</button>` : `<button class="s" onclick="mudar('${d.id}',1)">+1 paga</button>`}
+        <button class="s" onclick="mudar('${d.id}',-1)">−1</button>
+        <button class="s" onclick="editar('${d.id}')">Editar</button>
+        <button class="d" onclick="excluir('${d.id}')">${confirmando === d.id ? "Confirmar?" : "Excluir"}</button>
+      </div></div>`;
+  }).join("");
+}
+
+render();
+init();
+</script>
+</body>
+</html>
