@@ -50,7 +50,9 @@ h2{font-size:15px;color:var(--muted);margin:22px 0 8px;font-weight:600;text-tran
 form{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 form .full{grid-column:1/-1}
 input{font:inherit;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--text);width:100%}
-button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:12px;background:var(--blue);color:#fff;cursor:pointer}
+button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:12px;background:var(--blue);color:#fff;cursor:pointer;transition:transform .12s ease,filter .12s ease}
+button:active{transform:scale(.96);filter:brightness(.88)}
+@media (prefers-reduced-motion:reduce){button{transition:none}}
 button.s{background:var(--field);color:var(--text);padding:9px 12px;font-size:14px}
 button.d{background:transparent;color:var(--red);padding:9px 12px;font-size:14px}
 .item{margin-bottom:10px}
