@@ -54,8 +54,8 @@ button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:12px;bac
 button.s{background:var(--field);color:var(--text);padding:9px 12px;font-size:14px}
 button.d{background:transparent;color:var(--red);padding:9px 12px;font-size:14px}
 button{transition:transform .08s ease,filter .08s ease,background-color .08s ease;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-button:active{transform:scale(.93);filter:brightness(.75)}
-button.d:active{background:var(--field);filter:none}
+button:active,button.press{transform:scale(.93);filter:brightness(.75)}
+button.d:active,button.d.press{background:var(--field);filter:none}
 .item{margin-bottom:10px}
 .item .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .item strong{font-size:17px}
@@ -97,8 +97,8 @@ button.d:active{background:var(--field);filter:none}
     <div class="card">
       <div class="muted">Seus dados ficam só neste aparelho. Baixe um backup de vez em quando e use "Restaurar" para recuperar em outro aparelho ou se o navegador for limpo.</div>
       <div class="acts" style="flex-wrap:wrap">
-        <button class="s" onclick="baixarJson()">⬇️ Baixar backup</button>
-        <button class="s" onclick="document.getElementById('arquivo').click()">⬆️ Restaurar</button>
+        <button class="s" data-sem="1" onclick="baixarJson()">⬇️ Baixar backup</button>
+        <button class="s" data-sem="1" onclick="document.getElementById('arquivo').click()">⬆️ Restaurar</button>
       </div>
       <input type="file" id="arquivo" accept=".json,application/json" hidden onchange="restaurar(this)">
     </div>
@@ -328,6 +328,23 @@ function render(){
       </div></div>`;
   }).join("");
 }
+
+document.addEventListener("pointerdown", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  b.classList.add("press");
+  const fim = () => setTimeout(() => b.classList.remove("press"), 160);
+  b.addEventListener("pointerup", fim, {once: true});
+  b.addEventListener("pointercancel", fim, {once: true});
+  b.addEventListener("pointerleave", fim, {once: true});
+});
+// dá tempo de ver o efeito do toque antes de a ação rodar (a lista é redesenhada logo depois)
+document.addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.sem || b.dataset.go){ delete b.dataset.go; return; }
+  e.preventDefault(); e.stopPropagation();
+  setTimeout(() => { b.dataset.go = "1"; b.click(); }, 150);
+}, true);
 
 render();
 init();
